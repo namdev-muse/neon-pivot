@@ -1,4 +1,4 @@
-// Neon Pivot v0.2.0 — headless browser render check.
+// Neon Pivot v0.3.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser, and
 // asserts the game, by hook and by eye:
 //   - the menu renders over a LIVE demo (the solver plays chamber 1
@@ -12,9 +12,11 @@
 //   - pause focuses Resume; Enter resumes
 //   - ?chamber=3 / ?chamber=12 jump straight into those chambers
 //     (the playtest path); chamber 12 is the last chamber
-//   - feel bundles fire (rotate/land/core/solve/fail/denied counters);
-//     a resting-wall rotation names its reason; feel returns to rest;
-//     shake/flash/music toggles work; the FPS guard drops DPR to 1
+//   - feel bundles fire (rotate/land/core/gate/solve/fail/spike/void/
+//     denied counters); a resting-wall rotation and a post-run
+//     rotation name their reasons; the HUD clock ticks; feel returns
+//     to rest; shake/flash/music toggles work; the FPS guard drops
+//     DPR to 1
 //   - portrait layout fits with HUD visible
 //   - zero console errors and zero page errors
 //
@@ -111,10 +113,10 @@ try {
     const b = document.getElementById('btn-play');
     return b && !b.classList.contains('hidden') && b.textContent.includes('Play');
   }));
-  check('no version text on the player-facing menu', !/v0\.2\.0|0\.2\.0/.test(menuText), menuText.slice(0, 200));
+  check('no version text on the player-facing menu', !/v0\.3\.0|0\.3\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
   check('menu lists 12 chambers', await page.evaluate(() => window.__pivot.chambers().length === 12));
-  check('hook reports version 0.2.0', await page.evaluate(() => window.__pivot.version === '0.2.0'));
+  check('hook reports version 0.3.0', await page.evaluate(() => window.__pivot.version === '0.3.0'));
   const demo1 = await page.evaluate(() => window.__pivot.info());
   check('live demo orb exists behind the menu', demo1.orbScreen.x > 0 && demo1.total === 5, JSON.stringify(demo1));
   await page.waitForTimeout(4500);
@@ -143,6 +145,8 @@ try {
   await page.waitForFunction(() => window.__pivot.state.phase === 'playing', null, { timeout: 5000 });
   check('Play starts chamber 1', await page.evaluate(() => window.__pivot.state.chamberId === 1));
   check('HUD is visible while playing', await page.evaluate(() => !document.getElementById('hud').classList.contains('hidden')));
+  check('HUD clock shows run time (Time M:SS)', await page.evaluate(() =>
+    /^Time \d+:\d{2}$/.test(document.getElementById('hud-time').textContent.trim())));
   check('rotate buttons are visible while playing', await page.evaluate(() => !document.getElementById('rotate-controls').classList.contains('hidden')));
   const audio = await page.evaluate(() => window.__pivot.audio());
   check('music loop runs after Play (audio live, scheduler on)', audio.hasAudio && audio.musicOn && audio.musicPlaying, JSON.stringify(audio));
@@ -151,8 +155,14 @@ try {
   check('settle fall collected the first core (HUD cores 1/5)', await page.evaluate(() =>
     document.getElementById('hud-cores').textContent.includes('Cores 1/5')));
   const orb0 = await page.evaluate(() => window.__pivot.info().orbScreen);
-  await page.evaluate(() => window.__pivot.rotate('R'));
+  const puff = await page.evaluate(() => { window.__pivot.rotate('R'); return window.__pivot.feel().particlesAlive; });
+  check('rotate bundle fires its spark puff in the same frame', puff >= 3, `particlesAlive=${puff}`);
   await page.waitForFunction(() => !window.__pivot.feel().falling, null, { timeout: 10000 });
+  const timeAfter = await page.evaluate(() => {
+    const m = document.getElementById('hud-time').textContent.match(/Time (\d+):(\d{2})/);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
+  });
+  check('HUD clock advances while playing', timeAfter >= 1, `hud-time seconds=${timeAfter}`);
   const orb1 = await page.evaluate(() => window.__pivot.info().orbScreen);
   check('screen space: rotating moves the orb ON SCREEN',
     Math.hypot(orb1.x - orb0.x, orb1.y - orb0.y) > 30,
@@ -176,6 +186,7 @@ try {
   check('complete screen shows the score', await page.evaluate(() => /Score \d/.test(document.getElementById('complete-score').textContent)));
   check('solve bundle fired (solve counter)', await page.evaluate(() => window.__pivot.feel().fxCounts.solve >= 1));
   check('core bundle fired (core counter)', await page.evaluate(() => window.__pivot.feel().fxCounts.core >= 1));
+  check('gate-open bundle fired when the last core landed (gate counter)', await page.evaluate(() => window.__pivot.feel().fxCounts.gate >= 1));
   check('complete screen names the score parts', await page.evaluate(() =>
     /Clear 1000 \+ Cores \d+ \+ Efficiency \d+ \+ Time \d+ = \d+/.test(document.getElementById('complete-parts').textContent)),
     await page.evaluate(() => document.getElementById('complete-parts').textContent));
@@ -217,9 +228,18 @@ try {
   // Fail bundle: rotate left into the spikes (chamber 1 west line).
   await page2.evaluate(() => window.__pivot.startChamber(1));
   await page2.evaluate(() => window.__pivot.rotate('L'));
+  // Rotating during the end-of-run delay is denied WITH a named reason.
+  const deniedBefore = await page2.evaluate(() => window.__pivot.feel().fxCounts.denied);
+  check('post-run rotation names its reason (denied counter + Chamber over toast)',
+    await page2.evaluate((before) => {
+      window.__pivot.rotate('R');
+      return window.__pivot.feel().fxCounts.denied === before + 1 &&
+        document.getElementById('hud-toast').textContent.includes('Chamber over');
+    }, deniedBefore));
   await page2.waitForFunction(() => window.__pivot.state.phase === 'gameover', null, { timeout: 10000 });
-  check('fail bundle fired (fail counter + game-over screen names the spikes)',
+  check('spike fail bundle fired (fail + spike counters + game-over screen names the spikes)',
     await page2.evaluate(() => window.__pivot.feel().fxCounts.fail >= 1 &&
+      window.__pivot.feel().fxCounts.spike >= 1 &&
       !document.getElementById('gameover').classList.contains('hidden') &&
       document.getElementById('gameover-title').textContent === 'Spiked'));
   await context2.close();
@@ -275,6 +295,59 @@ try {
   console.log('render-check: chamber 12 shot captured');
   await context4.close();
 
+  // --- void fail bundle (chamber 3 has open edges) ----------------------------
+  const contextV = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok' });
+  const pageV = await contextV.newPage();
+  pageV.on('console', (msg) => { if (msg.type() === 'error') errors.push(`void console: ${msg.text()}`); });
+  pageV.on('pageerror', (err) => errors.push(`void pageerror: ${String(err)}`));
+  await pageV.goto(`http://127.0.0.1:${port}/?chamber=3`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await pageV.waitForFunction(() => window.__pivot && window.__pivot.state.phase === 'playing', null, { timeout: 30000 });
+  // Find a rotation line that falls out of the chamber, searching the
+  // same pure sim the game runs; then replay it through the public
+  // rotate hook so the void bundle fires in the real game.
+  const voidPath = await pageV.evaluate(async () => {
+    const phys = await import('/physics.js');
+    const chamber = phys.chamberById(3);
+    const start = phys.createRun(chamber);
+    const keyOf = (x, y, g, m) => x + ',' + y + ',' + g + ',' + m;
+    const seen = new Set([keyOf(start.orb.x, start.orb.y, start.gravIdx, start.collectedMask)]);
+    const queue = [{ x: start.orb.x, y: start.orb.y, g: start.gravIdx, m: start.collectedMask, path: [] }];
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      for (const dir of ['L', 'R']) {
+        const g2 = (cur.g + (dir === 'R' ? 1 : 3)) % 4;
+        const fall = phys.simulateFall(chamber, cur.x, cur.y, g2, cur.m);
+        if (fall.outcome === 'void') return [...cur.path, dir];
+        if (fall.outcome !== 'landed') continue;
+        const k = keyOf(fall.x, fall.y, g2, fall.mask);
+        if (!seen.has(k)) {
+          seen.add(k);
+          queue.push({ x: fall.x, y: fall.y, g: g2, m: fall.mask, path: [...cur.path, dir] });
+        }
+      }
+    }
+    return null;
+  });
+  check('a void-death line exists on chamber 3 (search found one)', Array.isArray(voidPath) && voidPath.length > 0, JSON.stringify(voidPath));
+  if (voidPath) {
+    await pageV.evaluate(() => window.__pivot.startChamber(3));
+    for (const dir of voidPath) {
+      await pageV.evaluate((d) => window.__pivot.rotate(d), dir);
+      await pageV.waitForFunction(() => !window.__pivot.feel().falling, null, { timeout: 10000 });
+    }
+    await pageV.waitForFunction(() => window.__pivot.state.phase === 'gameover', null, { timeout: 10000 });
+    check('void fail bundle fired (fail + void counters + game-over screen names the void)',
+      await pageV.evaluate(() => window.__pivot.feel().fxCounts.fail >= 1 &&
+        window.__pivot.feel().fxCounts.void >= 1 &&
+        !document.getElementById('gameover').classList.contains('hidden') &&
+        document.getElementById('gameover-title').textContent === 'Lost to the Void'));
+    await pageV.waitForFunction(() => window.__pivot.feel().voidGone === true, null, { timeout: 5000 });
+    check('orb stays gone after the void fall (no orb floating outside the chamber)', true);
+    await pageV.screenshot({ timeout: 300000, path: path.join(SHOTS_DIR, 'void-gameover-1280x720.png') });
+    console.log('render-check: void shot captured');
+  }
+  await contextV.close();
+
   // --- toggles + FPS guard ----------------------------------------------------
   const contextG = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok' });
   const pageG = await contextG.newPage();
@@ -303,9 +376,10 @@ try {
   check('accessibility toggles switch back off',
     await pageG.evaluate(() => !document.body.classList.contains('text-large') && !document.body.classList.contains('high-contrast')));
   await pageG.evaluate(() => window.__pivot.startChamber(1));
-  check('HUD resets to full moves on restart (no stale max)',
+  check('HUD resets to full moves + zeroed clock on restart (no stale max)',
     await pageG.evaluate(() => document.getElementById('hud-moves').textContent.includes('Moves left 8') &&
-      document.getElementById('hud-cores').textContent.includes('Cores 1/5')));
+      document.getElementById('hud-cores').textContent.includes('Cores 1/5') &&
+      document.getElementById('hud-time').textContent.trim() === 'Time 0:00'));
   await pageG.waitForTimeout(1200);
   check('perf readout names fps and render scale',
     await pageG.evaluate(() => /\d+ fps · render scale [12]x/.test(document.getElementById('perf-readout').textContent)),

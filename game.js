@@ -1,4 +1,4 @@
-// Neon Pivot v0.2.0 — game shell (Canvas 2D rendering, screens, feel).
+// Neon Pivot v0.3.0 — game shell (Canvas 2D rendering, screens, feel).
 // Pure sim lives in physics.js; this file owns presentation + input.
 import {
   VERSION, CHAMBERS, chamberById, startRun, createRun, rotate,
@@ -68,6 +68,9 @@ const sfx = {
   land() { tone(140, 0.12, 'sine', 0.22); tone(90, 0.16, 'triangle', 0.16, 0.02); },
   denied() { tone(160, 0.16, 'sawtooth', 0.16); },
   core() { tone(880, 0.14, 'sine', 0.22); tone(1320, 0.18, 'sine', 0.16, 0.06); },
+  gate() { [660, 880, 1320].forEach((f, i) => tone(f, 0.16, 'sine', 0.18, i * 0.07)); },
+  spike() { tone(900, 0.1, 'sawtooth', 0.2, 0, 120); tone(180, 0.22, 'square', 0.14, 0.04, 60); },
+  voidFall() { tone(700, 0.55, 'sine', 0.18, 0, 60); },
   win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.2, i * 0.09)); },
   lose() { tone(220, 0.3, 'sawtooth', 0.18); tone(147, 0.4, 'sawtooth', 0.16, 0.12); },
 };
@@ -134,10 +137,15 @@ const feel = {
   fallAnim: null, // { points: [{x,y}...], dist, total } — polyline walk
   trail: [], // recent visual orb positions (fading trail)
   squashT: 0,
+  pendingLand: null, // { x, y } — land bundle armed for orb arrival
+  pendingFail: null, // { reason } — fail bundle armed for orb arrival
+  voidFall: null, // { dx, dy, t } — orb sliding out of the chamber, fading
+  voidGone: false, // orb has left the chamber — stays hidden until the next run
   // Cumulative feedback-bundle counters: every game event fires its
-  // bundle within the same frame as the input; the render check
-  // asserts these move so no event can silently go dead.
-  fxCounts: { rotate: 0, land: 0, core: 0, solve: 0, fail: 0, denied: 0 },
+  // bundle within the same frame as the input (or, for land/fail, the
+  // frame the visual orb arrives); the render check asserts these
+  // move so no event can silently go dead.
+  fxCounts: { rotate: 0, land: 0, core: 0, gate: 0, solve: 0, fail: 0, spike: 0, void: 0, denied: 0 },
 };
 let dprCap = 2;
 let fpsLowT = 0;
@@ -203,6 +211,12 @@ function refreshChambers() {
 
 // ------------------------------------------------------------------ run control
 function syncVisOrbToRun(run, animate) {
+  // A new sync supersedes any armed arrival bundle (e.g. restarting
+  // during a fatal fall must not fire the old fail in the new run).
+  feel.pendingLand = null;
+  feel.pendingFail = null;
+  feel.voidFall = null;
+  feel.voidGone = false;
   const fall = run.lastFall;
   if (animate && fall && fall.path.length > 0) {
     const points = [{ x: fall.fromX + 0.5, y: fall.fromY + 0.5 },
@@ -250,6 +264,43 @@ function restartCurrent() {
 }
 
 const FAIL_TITLES = { spike: 'Spiked', void: 'Lost to the Void', budget: 'Out of Moves' };
+// Fail bundles, one per death cause (M3 feel tiers). Fired the frame
+// the visual orb arrives (or immediately when no fall is animating),
+// so the burst/shake/pop land exactly where the orb dies.
+function fireFailBundle(run) {
+  feel.fxCounts.fail++;
+  const ox = run.orb.x + 0.5;
+  const oy = run.orb.y + 0.5;
+  if (run.failReason === 'spike') {
+    feel.fxCounts.spike++;
+    sfx.spike();
+    feel.trauma = Math.min(1, feel.trauma + 0.75);
+    feel.flashColor = '255,60,60';
+    feel.flashT = save.settings.flash ? 0.35 : 0;
+    feel.flashMax = 0.35;
+    burst(ox, oy, '#ff3df0', 22);
+    burst(ox, oy, '#ffffff', 10);
+    feel.pops.push({ x: ox, y: oy - 0.6, text: 'SPIKED', t: 0 });
+  } else if (run.failReason === 'void') {
+    feel.fxCounts.void++;
+    sfx.voidFall();
+    feel.trauma = Math.min(1, feel.trauma + 0.4);
+    feel.flashColor = '150,80,255';
+    feel.flashT = save.settings.flash ? 0.3 : 0;
+    feel.flashMax = 0.3;
+    const d = DIRS[gravityDir(run.gravIdx)];
+    feel.voidFall = { dx: d.x, dy: d.y, t: 0 };
+    feel.pops.push({ x: ox, y: oy - 0.6, text: 'VOID', t: 0 });
+  } else {
+    sfx.lose();
+    feel.trauma = Math.min(1, feel.trauma + 0.6);
+    feel.flashColor = '255,60,60';
+    feel.flashT = save.settings.flash ? 0.35 : 0;
+    feel.flashMax = 0.35;
+    burst(ox, oy, '#ff3df0', 24);
+  }
+  if (run.score > 0) feel.pops.push({ x: run.chamber.cols / 2, y: 1.2, text: '+' + run.score, t: 0 });
+}
 function endRun() {
   const run = state.run;
   if (!run) return;
@@ -278,7 +329,7 @@ function endRun() {
     burst(run.chamber.exit.x + 0.5, run.chamber.exit.y + 0.5, '#ffd23d', 36);
     feel.pops.push({ x: run.chamber.cols / 2, y: 1.2, text: '+' + run.score, t: 0 });
     setTimeout(() => {
-      if (state.phase !== 'playing') return;
+      if (state.phase !== 'playing' || state.run !== run) return;
       state.phase = 'complete';
       const isLast = run.chamber.id >= CHAMBERS.length;
       const rank = rankFor(run);
@@ -298,18 +349,12 @@ function endRun() {
       if (isLast) $('btn-complete-menu').focus();
     }, 1500);
   } else {
-    // Fail bundle: lose sting + heavy shake + red flash + burst at the
-    // orb + the partial score as a number pop.
-    feel.fxCounts.fail++;
-    sfx.lose();
-    feel.trauma = Math.min(1, feel.trauma + 0.6);
-    feel.flashColor = '255,60,60';
-    feel.flashT = save.settings.flash ? 0.35 : 0;
-    feel.flashMax = 0.35;
-    burst(run.orb.x + 0.5, run.orb.y + 0.5, '#ff3df0', 24);
-    if (run.score > 0) feel.pops.push({ x: run.chamber.cols / 2, y: 1.2, text: '+' + run.score, t: 0 });
+    // Fail bundle (spike / void / budget tiers): fire on orb arrival
+    // when a fall is animating, immediately otherwise.
+    if (feel.fallAnim) feel.pendingFail = { reason: run.failReason };
+    else fireFailBundle(run);
     setTimeout(() => {
-      if (state.phase !== 'playing') return;
+      if (state.phase !== 'playing' || state.run !== run) return;
       state.phase = 'gameover';
       $('gameover-title').textContent = FAIL_TITLES[run.failReason] || 'Chamber Failed';
       const why = run.failReason === 'spike' ? 'The orb hit the spikes.'
@@ -331,6 +376,10 @@ function quitToMenu() {
 }
 
 const GRAV_ARROWS = { S: '▼', E: '▶', N: '▲', W: '◀' };
+function formatTime(t) {
+  const s = Math.floor(t);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
 function updateHud() {
   const run = state.run;
   if (!run) return;
@@ -343,6 +392,7 @@ function updateHud() {
   fill.style.width = `${Math.max(0, (left / run.chamber.budget) * 100)}%`;
   fill.classList.toggle('low', left <= 1);
   $('hud-gravity').textContent = `Gravity ${GRAV_ARROWS[gravityDir(run.gravIdx)]}`;
+  $('hud-time').textContent = `Time ${formatTime(run.time)}`;
   $('hud-score').textContent = `Score ${run.score}`;
 }
 
@@ -354,22 +404,31 @@ function tryRotate(dir) {
   if (!ok) {
     feel.fxCounts.denied++;
     sfx.denied();
+    // Every denied rotation names its reason — never silence
+    // (Tide lesson). Covers the end-of-run delay too.
     if (run.deniedReason === 'budget') toast('No moves left.');
+    else if (run.phase !== 'playing') toast('Chamber over.');
+    else toast('Rotation denied.');
     return false;
   }
-  // Rotate bundle: sound + chamber tilt kick + micro-shake, then the
-  // fall animates along the sim path. All in the same frame as input.
+  // Rotate bundle: sound + chamber tilt kick + micro-shake + spark
+  // puff at the orb, then the fall animates along the sim path. All
+  // in the same frame as input.
   feel.fxCounts.rotate++;
   sfx.rotate();
   feel.tilt = dir === 'R' ? 0.1 : -0.1;
   feel.trauma = Math.min(1, feel.trauma + 0.08);
   syncVisOrbToRun(run, true);
   const fall = run.lastFall;
+  if (fall) burst(fall.fromX + 0.5, fall.fromY + 0.5, '#7df2ff', 5);
   if (fall && fall.path.length > 0) {
     sfx.fall();
     // Land bundle fires when the visual orb arrives (see frame loop);
-    // the counter is armed here so the render check can assert it.
-    feel.pendingLand = { x: run.orb.x + 0.5, y: run.orb.y + 0.5 };
+    // armed only for a real landing — spike/void arrivals fire the
+    // fail bundle instead, so the land counter stays honest.
+    if (fall.outcome === 'landed') {
+      feel.pendingLand = { x: run.orb.x + 0.5, y: run.orb.y + 0.5 };
+    }
   } else {
     // The orb was already resting against a wall in the new gravity
     // direction: the move is spent and the reason is named, never
@@ -385,9 +444,17 @@ function tryRotate(dir) {
     const c = run.chamber.cores[run.lastCore.index];
     burst(c.x + 0.5, c.y + 0.5, '#ffd23d', 18);
     feel.pops.push({ x: c.x + 0.5, y: c.y, text: 'CORE', t: 0 });
-    toast(run.lastCore.count >= run.lastCore.total
-      ? 'All cores collected — the gate is open!'
-      : `Core collected — ${run.lastCore.count}/${run.lastCore.total}`);
+    if (run.lastCore.count >= run.lastCore.total) {
+      // Gate-open bundle: rising chime + shockwave + gold burst at
+      // the gate, so the moment the gate opens reads at a glance.
+      feel.fxCounts.gate++;
+      sfx.gate();
+      feel.shockwaves.push({ x: run.chamber.exit.x + 0.5, y: run.chamber.exit.y + 0.5, t: 0, life: 0.6 });
+      burst(run.chamber.exit.x + 0.5, run.chamber.exit.y + 0.5, '#ffd23d', 20);
+      toast('All cores collected — the gate is open!');
+    } else {
+      toast(`Core collected — ${run.lastCore.count}/${run.lastCore.total}`);
+    }
   }
   updateHud();
   if (run.phase !== 'playing') endRun();
@@ -662,24 +729,29 @@ function draw(run, dt) {
     ctx.fill();
   }
 
-  // Orb trail.
-  for (let i = 0; i < feel.trail.length; i++) {
-    const t = feel.trail[i];
-    ctx.globalAlpha = (i / Math.max(1, feel.trail.length)) * 0.35;
-    ctx.fillStyle = '#22e6ff';
-    ctx.beginPath();
-    ctx.arc(px(t.x), py(t.y), cell * 0.2, 0, Math.PI * 2);
-    ctx.fill();
+  // Orb trail (hidden once the orb has left the chamber).
+  if (!feel.voidGone) {
+    for (let i = 0; i < feel.trail.length; i++) {
+      const t = feel.trail[i];
+      ctx.globalAlpha = (i / Math.max(1, feel.trail.length)) * 0.35;
+      ctx.fillStyle = '#22e6ff';
+      ctx.beginPath();
+      ctx.arc(px(t.x), py(t.y), cell * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
-  ctx.globalAlpha = 1;
 
-  // Orb (with landing squash).
-  {
+  // Orb (with landing squash; shrinks + fades while falling out of
+  // the chamber into the void; gone for good once it has left).
+  if (!feel.voidGone) {
     const cx = px(feel.visOrb.x), cy = py(feel.visOrb.y);
     const squash = feel.squashT > 0 ? 1 - 0.25 * (feel.squashT / 0.18) : 1;
+    const voidK = feel.voidFall ? Math.min(1, feel.voidFall.t / 0.8) : 0;
     ctx.save();
+    if (voidK > 0) ctx.globalAlpha = Math.max(0, 1 - voidK);
     ctx.translate(cx, cy);
-    ctx.scale(2 - squash > 1.25 ? 1.25 : 2 - squash, squash);
+    ctx.scale((2 - squash > 1.25 ? 1.25 : 2 - squash) * (1 - 0.8 * voidK), squash * (1 - 0.8 * voidK));
     ctx.fillStyle = '#22e6ff';
     ctx.beginPath();
     ctx.arc(0, 0, cell * 0.27, 0, Math.PI * 2);
@@ -788,6 +860,10 @@ function frame(now) {
         burst(feel.pendingLand.x, feel.pendingLand.y, '#7df2ff', 6);
         feel.pendingLand = null;
       }
+      if (feel.pendingFail) {
+        feel.pendingFail = null;
+        if (state.run) fireFailBundle(state.run);
+      }
     } else {
       let remaining = a.dist;
       for (let i = 1; i < a.points.length; i++) {
@@ -809,10 +885,26 @@ function frame(now) {
     feel.trail.shift();
   }
 
+  // Void fall: the orb keeps sliding out of the chamber in the
+  // gravity direction, shrinking and fading (see draw). Once gone it
+  // stays gone — the game-over screen must not show it floating
+  // outside the chamber at full size.
+  if (feel.voidFall) {
+    feel.voidFall.t += rawDt;
+    feel.visOrb.x += feel.voidFall.dx * rawDt * 6;
+    feel.visOrb.y += feel.voidFall.dy * rawDt * 6;
+    if (feel.voidFall.t > 0.8) { feel.voidFall = null; feel.voidGone = true; }
+  }
+
   const dt = rawDt * feel.timeScale;
 
   if (state.phase === 'playing' && state.run) {
     state.run.time += dt;
+    // HUD clock ticks with the run (current state only — resets with
+    // every chamber; text set only when the displayed second changes).
+    const timeText = `Time ${formatTime(state.run.time)}`;
+    const timeEl = $('hud-time');
+    if (timeEl.textContent !== timeText) timeEl.textContent = timeText;
     if (state.autopilot) {
       state.autopilotTimer -= rawDt;
       if (state.autopilotTimer <= 0 && !feel.fallAnim) {
@@ -894,7 +986,7 @@ window.__pivot = {
     trauma: feel.trauma, timeScale: feel.timeScale, flashT: feel.flashT, flashMax: feel.flashMax,
     zoomT: feel.zoomT, slowMoT: feel.slowMoT, particlesAlive: feel.particles.length,
     pops: feel.pops.length, shockwaves: feel.shockwaves.length, tilt: feel.tilt,
-    falling: !!feel.fallAnim,
+    falling: !!feel.fallAnim, voidFalling: !!feel.voidFall, voidGone: feel.voidGone,
     shakeSetting: save.settings.shake,
     shakeAmp: feel.trauma * feel.trauma * 14 * save.settings.shake,
     flashEnabled: save.settings.flash,

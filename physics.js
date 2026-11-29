@@ -1,4 +1,4 @@
-// Neon Pivot v0.2.0 — pure simulation core (no DOM, no Canvas).
+// Neon Pivot v0.3.0 — pure simulation core (no DOM, no Canvas).
 //
 // A 2D neon gravity-rotation puzzle: a light-orb sits inside a bounded
 // chamber of walls, spikes, energy cores and an exit gate. The ONE
@@ -23,7 +23,7 @@
 // Deterministic: chambers are hand-built from fixed numbers; the fall
 // and the solver give identical results for identical inputs.
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 export const DIRS = {
   E: { x: 1, y: 0 },

@@ -2,7 +2,7 @@
 
 A 2D neon gravity-rotation puzzle. Rotate the whole chamber 90° and let gravity pull the light-orb — collect every energy core, then reach the exit gate, within the move budget.
 
-**Status:** v0.2.0 (M2 chamber craft) — live at https://namdev-muse.github.io/neon-pivot/ (12 chambers, solver pars 6 → 18).
+**Status:** v0.3.0 (M3 feel & juice) — live at https://namdev-muse.github.io/neon-pivot/ (12 chambers, solver pars 6 → 18).
 
 ![Neon Pivot menu](docs/screenshots/menu-1280x720.png)
 ![Neon Pivot gameplay](docs/screenshots/gameplay-1280x720.png)
@@ -13,7 +13,7 @@ A 2D neon gravity-rotation puzzle. Rotate the whole chamber 90° and let gravity
 - Collect **every energy core** on your fall lines, then reach the **exit gate** to clear the chamber. The gate only opens once every core is collected; rolling through it early does nothing.
 - Each rotation costs a move — run out of moves and the chamber fails. **Spikes** and falling out of the chamber edge into the **void** end the run at once. Rotating when the orb already rests against a wall still spends the move (the game says so).
 - Score rewards clearing, cores, move efficiency, and speed — the clear screen breaks the total down (Clear + Cores + Efficiency + Time). Best score and rank are saved per chamber: **S** at par moves, fast · **A** a clean clear · **B** spends slack moves slowly.
-- Every rotation kicks the chamber with a tilt and a whoosh; landings thud with a squash; cores burst gold and lift the generative music; the gravity compass (top-right of the chamber, plus the HUD arrow) always shows the current down.
+- Every rotation kicks the chamber with a tilt, a spark puff and a whoosh; landings thud with a squash; cores burst gold and lift the generative music; the last core chimes the gate open with a shockwave; spikes sting and the void swallows the orb with a falling whistle — every event has its own sound, particles and shake, and every denied rotation names its reason. The HUD tracks cores, moves left, gravity, time and score; the gravity compass (top-right of the chamber, plus the HUD arrow) always shows the current down.
 - Keyboard: arrows / A,D / Q,E rotate, R resets, P pauses, M mutes. Touch: use the rotate buttons.
 - Settings: volume, screen-shake strength, music, sound effects, flashing effects, large text, high contrast — plus a live performance readout (fps + render scale). An FPS guard steps the render scale down automatically if the frame rate stays low.
 

@@ -1,16 +1,17 @@
-// Neon Pivot v0.1.0 — headless browser render check.
+// Neon Pivot v0.2.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser, and
-// asserts the M1 core, by hook and by eye:
+// asserts the game, by hook and by eye:
 //   - the menu renders over a LIVE demo (the solver plays chamber 1
 //     behind the menu — the orb falls and rotates), with no
 //     version/engine text anywhere the player can see, one clear
-//     primary Play action, and 3 chamber cards
+//     primary Play action, and 12 chamber cards
 //   - Play starts chamber 1 with the HUD + rotate buttons; rotating
 //     moves the orb ON SCREEN (screen-space asserted)
 //   - the autopilot (decision bot) clears chamber 1, the complete
 //     screen shows, the best score + rank are saved, chamber 2 unlocks
 //   - pause focuses Resume; Enter resumes
-//   - ?chamber=3 jumps straight into chamber 3 (the playtest path)
+//   - ?chamber=3 / ?chamber=12 jump straight into those chambers
+//     (the playtest path); chamber 12 is the last chamber
 //   - feel bundles fire (rotate/land/core/solve/fail/denied counters);
 //     a resting-wall rotation names its reason; feel returns to rest;
 //     shake/flash/music toggles work; the FPS guard drops DPR to 1
@@ -110,10 +111,10 @@ try {
     const b = document.getElementById('btn-play');
     return b && !b.classList.contains('hidden') && b.textContent.includes('Play');
   }));
-  check('no version text on the player-facing menu', !/v0\.1\.0|0\.1\.0/.test(menuText), menuText.slice(0, 200));
+  check('no version text on the player-facing menu', !/v0\.2\.0|0\.2\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
-  check('menu lists 3 chambers', await page.evaluate(() => window.__pivot.chambers().length === 3));
-  check('hook reports version 0.1.0', await page.evaluate(() => window.__pivot.version === '0.1.0'));
+  check('menu lists 12 chambers', await page.evaluate(() => window.__pivot.chambers().length === 12));
+  check('hook reports version 0.2.0', await page.evaluate(() => window.__pivot.version === '0.2.0'));
   const demo1 = await page.evaluate(() => window.__pivot.info());
   check('live demo orb exists behind the menu', demo1.orbScreen.x > 0 && demo1.total === 5, JSON.stringify(demo1));
   await page.waitForTimeout(4500);
@@ -128,8 +129,8 @@ try {
   await page.click('#btn-chambers');
   await page.waitForFunction(() => !document.getElementById('chambers').classList.contains('hidden'), null, { timeout: 5000 });
   await page.waitForTimeout(2500);
-  check('chamber select shows 3 chamber cards', await page.evaluate(() => document.querySelectorAll('#chamber-grid .level-card').length === 3));
-  check('chamber 1 unlocked, chambers 2-3 locked on a fresh save', await page.evaluate(() => {
+  check('chamber select shows 12 chamber cards', await page.evaluate(() => document.querySelectorAll('#chamber-grid .level-card').length === 12));
+  check('chamber 1 unlocked, chambers 2-12 locked on a fresh save', await page.evaluate(() => {
     const cards = [...document.querySelectorAll('#chamber-grid .level-card')];
     return !cards[0].disabled && cards.slice(1).every((c) => c.disabled);
   }));
@@ -246,12 +247,33 @@ try {
   await page3.evaluate(() => window.__pivot.autopilot(true));
   await page3.waitForFunction(() => window.__pivot.state.phase === 'complete', null, { timeout: 120000 });
   check('autopilot clears chamber 3 (void ledge)', await page3.evaluate(() => window.__pivot.state.won === true));
-  check('last-chamber complete screen hides Next, titles All Chambers Clear', await page3.evaluate(() =>
-    document.getElementById('btn-next').classList.contains('hidden') &&
-    document.getElementById('complete-title').textContent === 'All Chambers Clear'));
+  check('mid-game complete screen shows Next, titles Chamber Clear', await page3.evaluate(() =>
+    !document.getElementById('btn-next').classList.contains('hidden') &&
+    document.getElementById('complete-title').textContent === 'Chamber Clear'));
   await page3.screenshot({ timeout: 300000, path: path.join(SHOTS_DIR, 'chamber3-1280x720.png') });
   console.log('render-check: chamber 3 shot captured');
   await context3.close();
+
+  // --- ?chamber=12 playtest path + last-chamber complete screen -------------
+  const context4 = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok' });
+  const page4 = await context4.newPage();
+  page4.on('console', (msg) => { if (msg.type() === 'error') errors.push(`chamber12 console: ${msg.text()}`); });
+  page4.on('pageerror', (err) => errors.push(`chamber12 pageerror: ${String(err)}`));
+  await page4.goto(`http://127.0.0.1:${port}/?chamber=12`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page4.waitForFunction(() => window.__pivot, null, { timeout: 30000 });
+  await page4.waitForFunction(() => window.__pivot.state.phase === 'playing', null, { timeout: 5000 });
+  check('?chamber=12 jumps straight into chamber 12', await page4.evaluate(() => window.__pivot.state.chamberId === 12));
+  const c12 = await page4.evaluate(() => window.__pivot.info());
+  check('chamber 12 has 18 cores', c12.total === 18, JSON.stringify(c12));
+  await page4.evaluate(() => window.__pivot.autopilot(true));
+  await page4.waitForFunction(() => window.__pivot.state.phase === 'complete', null, { timeout: 180000 });
+  check('autopilot clears chamber 12 (final pivot)', await page4.evaluate(() => window.__pivot.state.won === true));
+  check('last-chamber complete screen hides Next, titles All Chambers Clear', await page4.evaluate(() =>
+    document.getElementById('btn-next').classList.contains('hidden') &&
+    document.getElementById('complete-title').textContent === 'All Chambers Clear'));
+  await page4.screenshot({ timeout: 300000, path: path.join(SHOTS_DIR, 'chamber12-1280x720.png') });
+  console.log('render-check: chamber 12 shot captured');
+  await context4.close();
 
   // --- toggles + FPS guard ----------------------------------------------------
   const contextG = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok' });
@@ -335,4 +357,4 @@ try {
 }
 
 if (failures.length > 0) { console.error(`render-check: ${failures.length} failure(s)`); process.exit(1); }
-console.log(`render-check: PASS — shots in ${SHOTS_DIR} — INSPECT BY EYE (menu, chambers, gameplay, chamber 3)`);
+console.log(`render-check: PASS — shots in ${SHOTS_DIR} — INSPECT BY EYE (menu, chambers, gameplay, chambers 3 + 12)`);

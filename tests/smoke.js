@@ -1,4 +1,4 @@
-// Neon Pivot v0.1.0 — smoke tests for the pure sim (physics.js).
+// Neon Pivot v0.2.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, CHAMBERS, chamberById, createRun, startRun, rotate,
@@ -14,7 +14,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Neon Pivot ' + VERSION);
-check('version is 0.1.0', VERSION === '0.1.0', VERSION);
+check('version is 0.2.0', VERSION === '0.2.0', VERSION);
 
 // --- gravity cycle ----------------------------------------------------------
 check('gravity 0 is S (starting down)', gravityDir(0) === 'S');
@@ -22,7 +22,7 @@ check('gravity cycles S->E->N->W', gravityDir(1) === 'E' && gravityDir(2) === 'N
 check('gravity wraps around', gravityDir(4) === 'S' && gravityDir(-1) === 'W');
 
 // --- chamber data sanity ----------------------------------------------------
-check('3 chambers defined', CHAMBERS.length === 3);
+check('12 chambers defined', CHAMBERS.length === 12);
 check('solver pars strictly increasing (difficulty curve)', CHAMBERS.every((c, i) => i === 0 || c.parMoves > CHAMBERS[i - 1].parMoves),
   CHAMBERS.map((c) => c.parMoves).join(','));
 for (const c of CHAMBERS) {

@@ -2,7 +2,7 @@
 
 A 2D neon gravity-rotation puzzle. Rotate the whole chamber 90° and let gravity pull the light-orb — collect every energy core, then reach the exit gate, within the move budget.
 
-**Status:** v0.1.0 (M1 core) — live at https://namdev-muse.github.io/neon-pivot/ (3 chambers: First Pivot, Crossfall, Void Ledge).
+**Status:** v0.2.0 (M2 chamber craft) — live at https://namdev-muse.github.io/neon-pivot/ (12 chambers, solver pars 6 → 18).
 
 ![Neon Pivot menu](docs/screenshots/menu-1280x720.png)
 ![Neon Pivot gameplay](docs/screenshots/gameplay-1280x720.png)
@@ -24,8 +24,17 @@ A 2D neon gravity-rotation puzzle. Rotate the whole chamber 90° and let gravity
 | 1 | First Pivot | 5 | 6 | 8 |
 | 2 | Crossfall | 7 | 7 | 8 |
 | 3 | Void Ledge | 8 | 9 | 10 |
+| 4 | Spiral Descent | 10 | 10 | 12 |
+| 5 | Zigzag Vault | 11 | 11 | 13 |
+| 6 | Crosswind | 12 | 12 | 14 |
+| 7 | Gauntlet | 13 | 13 | 15 |
+| 8 | Hourglass | 14 | 14 | 16 |
+| 9 | Center Gate | 15 | 15 | 17 |
+| 10 | Deep Void | 16 | 16 | 18 |
+| 11 | Crown Spiral | 17 | 17 | 19 |
+| 12 | Final Pivot | 18 | 18 | 20 |
 
-Chamber 1 teaches: the free first fall collects the first core, and the budget gives two slack moves above par. Chamber 3 opens the chamber edge — two void gaps punish wrong turns.
+Chamber 1 teaches: the free first fall collects the first core, and the budget gives two slack moves above par. Later chambers open the chamber edge to the void (3, 6, 8, 10), put the gate in the middle of the room (9 — you roll through it long before it opens), and stretch the fall chains into long spirals (4, 11, 12). Every chamber's par is the BFS solver's minimum, and the difficulty curve rises one move at a time with no cliff.
 
 ## Tech
 

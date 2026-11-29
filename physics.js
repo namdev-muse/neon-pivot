@@ -1,4 +1,4 @@
-// Neon Pivot v0.1.0 — pure simulation core (no DOM, no Canvas).
+// Neon Pivot v0.2.0 — pure simulation core (no DOM, no Canvas).
 //
 // A 2D neon gravity-rotation puzzle: a light-orb sits inside a bounded
 // chamber of walls, spikes, energy cores and an exit gate. The ONE
@@ -23,7 +23,7 @@
 // Deterministic: chambers are hand-built from fixed numbers; the fall
 // and the solver give identical results for identical inputs.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const DIRS = {
   E: { x: 1, y: 0 },
@@ -147,6 +147,263 @@ export const CHAMBERS = [
     ],
     exit: { x: 2, y: 1 },
     budget: 10, parMoves: 9, parTime: 120,
+  },
+  {
+    id: 4, name: 'Spiral Descent', hint: 'Follow the spiral in — then find your way back out.', accent: '#39ff88',
+    cols: 11, rows: 11,
+    spawn: { x: 8, y: 1 },
+    walls: [
+      ...perimeter(11, 11, []),
+      { x: 8, y: 4 }, { x: 9, y: 4 },
+      { x: 1, y: 3 },
+      { x: 2, y: 7 },
+      { x: 8, y: 6 },
+      { x: 7, y: 1 },
+      { x: 3, y: 2 },
+      { x: 4, y: 8 },
+      { x: 9, y: 7 },
+      { x: 4, y: 9 },
+    ],
+    spikes: [
+      { x: 9, y: 3 }, { x: 2, y: 2 }, { x: 1, y: 6 }, { x: 7, y: 8 },
+      { x: 9, y: 2 }, { x: 4, y: 1 }, { x: 3, y: 7 }, { x: 9, y: 9 },
+    ],
+    cores: [
+      { x: 8, y: 2 }, { x: 5, y: 3 }, { x: 2, y: 5 }, { x: 5, y: 6 }, { x: 7, y: 4 },
+      { x: 5, y: 2 }, { x: 4, y: 4 }, { x: 6, y: 7 }, { x: 8, y: 8 }, { x: 6, y: 9 },
+    ],
+    exit: { x: 5, y: 1 },
+    budget: 12, parMoves: 10, parTime: 140,
+  },
+  {
+    id: 5, name: 'Zigzag Vault', hint: 'Zig, zag, and mind the wells between.', accent: '#ff9f1c',
+    cols: 12, rows: 12,
+    spawn: { x: 9, y: 1 },
+    walls: [
+      ...perimeter(12, 12, []),
+      { x: 8, y: 4 }, { x: 9, y: 4 },
+      { x: 2, y: 3 },
+      { x: 3, y: 9 },
+      { x: 9, y: 8 },
+      { x: 4, y: 5 },
+      { x: 10, y: 5 },
+      { x: 6, y: 6 },
+    ],
+    spikes: [
+      { x: 10, y: 3 }, { x: 3, y: 2 }, { x: 2, y: 8 }, { x: 8, y: 9 },
+      { x: 9, y: 5 }, { x: 5, y: 2 }, { x: 3, y: 10 }, { x: 7, y: 9 }, { x: 10, y: 1 },
+    ],
+    cores: [
+      { x: 9, y: 2 }, { x: 6, y: 3 }, { x: 3, y: 6 }, { x: 6, y: 8 }, { x: 8, y: 7 },
+      { x: 6, y: 5 }, { x: 5, y: 9 }, { x: 8, y: 10 }, { x: 10, y: 8 }, { x: 9, y: 6 }, { x: 7, y: 4 },
+    ],
+    exit: { x: 1, y: 1 },
+    budget: 13, parMoves: 11, parTime: 150,
+  },
+  {
+    id: 6, name: 'Crosswind', hint: 'The edges are open. Let the wind take the wrong turns.', accent: '#4dc3ff',
+    cols: 12, rows: 11,
+    spawn: { x: 2, y: 1 },
+    walls: [
+      ...perimeter(12, 11, [{ x: 9, y: 0 }, { x: 0, y: 4 }]),
+      { x: 1, y: 5 }, { x: 2, y: 5 }, { x: 3, y: 5 },
+      { x: 10, y: 4 },
+      { x: 9, y: 8 },
+      { x: 3, y: 7 },
+      { x: 4, y: 1 },
+      { x: 8, y: 2 },
+      { x: 1, y: 9 },
+      { x: 5, y: 5 },
+    ],
+    spikes: [
+      { x: 10, y: 7 }, { x: 4, y: 8 }, { x: 1, y: 2 }, { x: 7, y: 1 },
+      { x: 9, y: 9 }, { x: 1, y: 6 }, { x: 10, y: 8 }, { x: 6, y: 8 },
+    ],
+    cores: [
+      { x: 2, y: 3 }, { x: 6, y: 4 }, { x: 9, y: 6 }, { x: 6, y: 7 }, { x: 4, y: 3 },
+      { x: 6, y: 2 }, { x: 7, y: 8 }, { x: 4, y: 9 }, { x: 2, y: 8 }, { x: 5, y: 6 },
+      { x: 10, y: 5 }, { x: 8, y: 5 },
+    ],
+    exit: { x: 6, y: 1 },
+    budget: 14, parMoves: 12, parTime: 160,
+  },
+  {
+    id: 7, name: 'Gauntlet', hint: 'Spikes guard every wrong turn. Thread the gauntlet.', accent: '#ff5d8f',
+    cols: 12, rows: 12,
+    spawn: { x: 6, y: 1 },
+    walls: [
+      ...perimeter(12, 12, []),
+      { x: 6, y: 5 },
+      { x: 1, y: 4 },
+      { x: 2, y: 10 },
+      { x: 9, y: 9 },
+      { x: 8, y: 5 },
+      { x: 3, y: 6 },
+      { x: 10, y: 6 },
+      { x: 4, y: 8 },
+    ],
+    spikes: [
+      { x: 9, y: 4 }, { x: 2, y: 2 }, { x: 1, y: 9 }, { x: 8, y: 10 },
+      { x: 4, y: 7 }, { x: 2, y: 1 }, { x: 10, y: 8 }, { x: 5, y: 3 },
+    ],
+    cores: [
+      { x: 6, y: 3 }, { x: 4, y: 4 }, { x: 2, y: 7 }, { x: 5, y: 9 }, { x: 8, y: 8 },
+      { x: 5, y: 6 }, { x: 4, y: 2 }, { x: 8, y: 1 }, { x: 10, y: 3 }, { x: 9, y: 5 },
+      { x: 9, y: 7 }, { x: 6, y: 8 }, { x: 5, y: 10 },
+    ],
+    exit: { x: 3, y: 10 },
+    budget: 15, parMoves: 13, parTime: 170,
+  },
+  {
+    id: 8, name: 'Hourglass', hint: 'Through the pinch, again and again.', accent: '#c77dff',
+    cols: 13, rows: 12,
+    spawn: { x: 3, y: 1 },
+    walls: [
+      ...perimeter(13, 12, [{ x: 0, y: 5 }]),
+      { x: 3, y: 6 },
+      { x: 11, y: 5 },
+      { x: 10, y: 1 },
+      { x: 4, y: 2 },
+      { x: 5, y: 9 },
+      { x: 10, y: 8 },
+      { x: 1, y: 10 },
+      { x: 2, y: 6 },
+      { x: 6, y: 6 },
+    ],
+    spikes: [
+      { x: 11, y: 2 }, { x: 3, y: 8 }, { x: 9, y: 3 }, { x: 11, y: 10 },
+      { x: 7, y: 9 }, { x: 9, y: 1 },
+    ],
+    cores: [
+      { x: 3, y: 3 }, { x: 7, y: 5 }, { x: 10, y: 3 }, { x: 7, y: 2 }, { x: 5, y: 6 },
+      { x: 7, y: 8 }, { x: 9, y: 9 }, { x: 5, y: 10 }, { x: 2, y: 8 }, { x: 6, y: 7 },
+      { x: 11, y: 6 }, { x: 10, y: 6 }, { x: 7, y: 4 }, { x: 5, y: 1 },
+    ],
+    exit: { x: 1, y: 9 },
+    budget: 16, parMoves: 14, parTime: 180,
+  },
+  {
+    id: 9, name: 'Center Gate', hint: 'The gate sits in the middle. You will pass it — then earn it.', accent: '#00f5d4',
+    cols: 13, rows: 13,
+    spawn: { x: 11, y: 1 },
+    walls: [
+      ...perimeter(13, 13, []),
+      { x: 11, y: 5 },
+      { x: 3, y: 4 },
+      { x: 4, y: 11 },
+      { x: 11, y: 10 },
+      { x: 10, y: 5 },
+      { x: 5, y: 6 },
+      { x: 1, y: 9 },
+      { x: 9, y: 8 },
+    ],
+    spikes: [
+      { x: 4, y: 2 }, { x: 2, y: 10 }, { x: 10, y: 11 }, { x: 6, y: 9 },
+      { x: 9, y: 1 }, { x: 8, y: 3 }, { x: 2, y: 7 }, { x: 11, y: 8 },
+    ],
+    cores: [
+      { x: 11, y: 2 }, { x: 7, y: 4 }, { x: 4, y: 7 }, { x: 7, y: 10 }, { x: 10, y: 8 },
+      { x: 8, y: 6 }, { x: 6, y: 2 }, { x: 3, y: 1 }, { x: 1, y: 3 }, { x: 5, y: 8 },
+      { x: 8, y: 9 }, { x: 5, y: 11 }, { x: 5, y: 9 }, { x: 7, y: 7 }, { x: 11, y: 6 },
+    ],
+    exit: { x: 6, y: 6 },
+    budget: 17, parMoves: 15, parTime: 190,
+  },
+  {
+    id: 10, name: 'Deep Void', hint: 'The void waits on two edges. Fall with intent.', accent: '#7b2fff',
+    cols: 13, rows: 13,
+    spawn: { x: 5, y: 1 },
+    walls: [
+      ...perimeter(13, 13, [{ x: 0, y: 3 }, { x: 11, y: 0 }]),
+      { x: 5, y: 4 },
+      { x: 11, y: 8 },
+      { x: 5, y: 7 },
+      { x: 1, y: 5 },
+      { x: 10, y: 6 },
+      { x: 1, y: 1 },
+      { x: 2, y: 10 },
+      { x: 11, y: 9 },
+      { x: 3, y: 10 },
+    ],
+    spikes: [
+      { x: 6, y: 4 }, { x: 9, y: 11 }, { x: 11, y: 1 }, { x: 10, y: 8 },
+    ],
+    cores: [
+      { x: 5, y: 2 }, { x: 8, y: 3 }, { x: 11, y: 5 }, { x: 8, y: 7 }, { x: 6, y: 9 },
+      { x: 3, y: 11 }, { x: 1, y: 8 }, { x: 5, y: 6 }, { x: 9, y: 4 }, { x: 7, y: 1 },
+      { x: 2, y: 4 }, { x: 8, y: 9 }, { x: 10, y: 10 }, { x: 11, y: 11 }, { x: 11, y: 10 }, { x: 7, y: 10 },
+    ],
+    exit: { x: 4, y: 1 },
+    budget: 18, parMoves: 16, parTime: 200,
+  },
+  {
+    id: 11, name: 'Crown Spiral', hint: 'A long spiral to the crown. Keep your bearings.', accent: '#ffe45e',
+    cols: 14, rows: 13,
+    spawn: { x: 2, y: 1 },
+    walls: [
+      ...perimeter(14, 13, []),
+      { x: 2, y: 5 },
+      { x: 11, y: 4 },
+      { x: 10, y: 9 },
+      { x: 3, y: 8 },
+      { x: 4, y: 1 },
+      { x: 9, y: 2 },
+      { x: 8, y: 11 },
+      { x: 1, y: 10 },
+      { x: 2, y: 6 },
+      { x: 12, y: 2 },
+      { x: 5, y: 3 },
+      { x: 7, y: 5 },
+    ],
+    spikes: [
+      { x: 1, y: 4 }, { x: 10, y: 1 }, { x: 11, y: 8 }, { x: 4, y: 11 },
+      { x: 1, y: 2 }, { x: 8, y: 1 }, { x: 11, y: 10 }, { x: 2, y: 11 },
+      { x: 1, y: 7 }, { x: 6, y: 1 }, { x: 3, y: 6 },
+    ],
+    cores: [
+      { x: 2, y: 3 }, { x: 6, y: 4 }, { x: 10, y: 6 }, { x: 7, y: 8 }, { x: 4, y: 5 },
+      { x: 6, y: 2 }, { x: 8, y: 5 }, { x: 5, y: 10 }, { x: 2, y: 9 }, { x: 7, y: 7 },
+      { x: 12, y: 5 }, { x: 9, y: 3 }, { x: 6, y: 9 }, { x: 7, y: 11 }, { x: 7, y: 9 },
+      { x: 11, y: 6 }, { x: 12, y: 9 },
+    ],
+    exit: { x: 9, y: 11 },
+    budget: 19, parMoves: 17, parTime: 210,
+  },
+  {
+    id: 12, name: 'Final Pivot', hint: 'Eighteen falls home. Plan every one.', accent: '#ff3860',
+    cols: 14, rows: 14,
+    spawn: { x: 2, y: 1 },
+    walls: [
+      ...perimeter(14, 14, []),
+      { x: 2, y: 4 },   // settle stopper (land 2,3)
+      { x: 11, y: 3 },  // M1 east stopper (land 10,3)
+      { x: 10, y: 11 }, // M2 south stopper (land 10,10)
+      { x: 3, y: 10 },  // M3 west stopper (land 4,10)
+      { x: 4, y: 5 },   // M4 north stopper (land 4,6)
+      { x: 9, y: 6 },   // M5 east stopper (land 8,6)
+      { x: 8, y: 12 },  // M6/M18 south stopper (land 8,11 = exit)
+      { x: 5, y: 11 },  // M7 west stopper (land 6,11)
+      { x: 6, y: 4 },   // M8 north stopper (land 6,5)
+      { x: 12, y: 5 },  // M9 east stopper (land 11,5)
+      { x: 11, y: 8 },  // M10 south stopper (land 11,7)
+      { x: 2, y: 7 },   // M11 west stopper (land 3,7)
+      { x: 3, y: 1 },   // M12 north stopper (land 3,2)
+      { x: 10, y: 2 },  // M13 east stopper (land 9,2)
+      { x: 9, y: 9 },   // M14 south stopper (land 9,8)
+      { x: 9, y: 1 },   // M17 east stopper (land 8,1)
+    ],
+    spikes: [
+      { x: 12, y: 2 }, { x: 12, y: 8 }, { x: 1, y: 10 }, { x: 12, y: 12 },
+      { x: 4, y: 12 }, { x: 12, y: 4 }, { x: 11, y: 10 }, { x: 3, y: 12 },
+    ],
+    cores: [
+      { x: 2, y: 2 }, { x: 6, y: 3 }, { x: 10, y: 7 }, { x: 7, y: 10 }, { x: 4, y: 8 },
+      { x: 6, y: 6 }, { x: 8, y: 9 }, { x: 7, y: 11 }, { x: 6, y: 9 }, { x: 9, y: 5 },
+      { x: 11, y: 6 }, { x: 9, y: 7 }, { x: 3, y: 4 }, { x: 5, y: 2 }, { x: 9, y: 4 },
+      { x: 5, y: 5 }, { x: 5, y: 1 }, { x: 7, y: 1 },
+    ],
+    exit: { x: 8, y: 11 },
+    budget: 20, parMoves: 18, parTime: 220,
   },
 ];
 

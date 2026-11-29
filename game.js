@@ -1,4 +1,4 @@
-// Neon Pivot v0.1.0 — game shell (Canvas 2D rendering, screens, feel).
+// Neon Pivot v0.2.0 — game shell (Canvas 2D rendering, screens, feel).
 // Pure sim lives in physics.js; this file owns presentation + input.
 import {
   VERSION, CHAMBERS, chamberById, startRun, createRun, rotate,
